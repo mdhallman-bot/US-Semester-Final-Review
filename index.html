@@ -380,18 +380,35 @@ function gameScore(){
     return sum+best+(best===3?1:0);
   },0);
 }
+// Give each case a different, non-sequential order. Use the saved seed so
+// reopening the review keeps the layout familiar and clue IDs stay stable.
+const clueOrders=[[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+function shuffledClues(caseItem){
+  const orders=clueOrders.slice();
+  let seed=state.gameOrderSeed;
+  for(let i=orders.length-1;i>0;i--){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+    const j=seed%(i+1);
+    [orders[i],orders[j]]=[orders[j],orders[i]];
+  }
+  return orders[cases.indexOf(caseItem)].map(i=>caseItem.clues[i]);
+}
 function game(){
   const f=state.fields,c=caseById[f.c],draft=f.gameChoices[c.id]||{},rounds=f.games[c.id]||[],last=rounds.at(-1);
   return section('Evidence game','Sort three claims per case. Earn a point for each correct label and a bonus point for a perfect case. Your best round in each case counts.', '<span class="score">'+gameScore()+' / 16 points</span>')+
     '<div class="unitpick" aria-label="Choose a case">'+cases.map(x=>'<button class="chip" data-case="'+x.id+'" aria-pressed="'+(x.id===c.id)+'">'+esc(unitName(x.u))+'</button>').join('')+'</div>'+
     '<div class="missionwrap"><div>'+c.refs.map(sourceMarkup).join('')+'</div><article class="mission"><h3>'+esc(c.name)+'</h3><p class="tip"><strong>Know</strong> = stated or shown. <strong>Infer</strong> = reasonably concluded. <strong>Doesn’t Show</strong> = more evidence needed.</p>'+
-    c.clues.map(([id,claim,k,why])=>'<div class="clue"><p>'+vocab(claim)+'</p><div class="controls" role="group" aria-label="'+esc(claim)+'">'+categories.map((v,i)=>'<button class="pick" data-clue="'+id+'" data-value="'+i+'" aria-pressed="'+(draft[id]===i)+'" id="'+id+'-'+i+'">'+esc(v)+'</button>').join('')+'</div>'+
+    shuffledClues(c).map(([id,claim,k,why])=>'<div class="clue"><p>'+vocab(claim)+'</p><div class="controls" role="group" aria-label="'+esc(claim)+'">'+categories.map((v,i)=>'<button class="pick" data-clue="'+id+'" data-value="'+i+'" aria-pressed="'+(draft[id]===i)+'" id="'+id+'-'+i+'">'+esc(v)+'</button>').join('')+'</div>'+
       (last?'<div class="feedback '+(last[id]===k?'':'review')+'"><strong>'+esc(categories[k])+'.</strong> '+vocab(why)+'</div>':'')+'</div>').join('')+
     '<div class="controls"><button class="btn primary" id="check-case" data-action="checkCase">Check case</button>'+(last?'<button class="btn" id="retry-case" data-action="retryCase">Clear selections</button>':'')+'</div><p class="tip" id="case-status" role="status" tabindex="-1">'+(last?c.clues.filter(([id,,k])=>last[id]===k).length+' of 3 correct on the last round.':'')+'</p></article></div>';
 }
 function render(focus){
   hideDefinition();
   const current=state.fields.page;
+  if(current==='game'&&!Number.isInteger(state.gameOrderSeed)){
+    state.gameOrderSeed=Math.floor(Math.random()*2**32);
+    if(storageOK&&!conflicted)persist();
+  }
   for(const tab of $('tabs').querySelectorAll('button')){
     if(tab.dataset.page===current)tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
