@@ -489,8 +489,14 @@ document.addEventListener('click',e=>{
   else hideDefinition();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDefinition()});
-window.addEventListener('resize',hideDefinition);
-window.addEventListener('scroll',hideDefinition,{passive:true});
+function adjustDefinition(){
+  if(!shownTerm)return;
+  const rect=shownTerm.getBoundingClientRect();
+  if(rect.bottom<0||rect.top>window.innerHeight){hideDefinition();return}
+  showDefinition(shownTerm);
+}
+window.addEventListener('resize',adjustDefinition);
+window.addEventListener('scroll',adjustDefinition,{passive:true});
 
 function exportSections(){
   const f=state.fields;
